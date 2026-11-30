@@ -2,28 +2,6 @@ import { useMatches } from 'react-router';
 
 export const TRANSLATIONS = {
     EN: {
-        promo: {
-            ribbon: 'White Friday Sale — 20% to 40% off, while stocks last',
-        },
-        offer: {
-            need1: 'Add 1 more jar and the 4th is free 🎁',
-            need2: 'Add 2 more jars and the 4th is free 🎁',
-            need3: 'Add 3 more jars and the 4th is free 🎁',
-            needMore1: 'Add 1 more jar for another free one 🎁',
-            needMore2: 'Add 2 more jars for another free one 🎁',
-            needMore3: 'Add 3 more jars for another free one 🎁',
-            unlocked: '🎉 Congrats! Your 4th jar is on us',
-            freeTag: 'Free',
-            summaryLine: '3 + 1 offer',
-            codeNotWithOffer: "This code can't be combined with the 3 + 1 offer",
-            giftTitle: 'Pick your free jar:',
-            giftTitleMore: 'Add from our other jars:',
-            add: '+ Add',
-            choose: 'Choose',
-            badge: '3 + 1 free',
-            ribbon: 'Buy 3 jars, the 4th is on us 🎁',
-            note: 'Buy any 3 jars and the 4th is on us 🎁',
-        },
         nav: {
             home: 'Home',
             shop: 'Shop',
@@ -999,28 +977,6 @@ export const TRANSLATIONS = {
         },
     },
     AR: {
-        promo: {
-            ribbon: 'تخفيضات الجمعة البيضاء، ٢٠٪ لحد ٤٠٪ حتى نفاد الكمية',
-        },
-        offer: {
-            need1: 'ضيف برطمان كمان والرابع هدية 🎁',
-            need2: 'ضيف برطمانين كمان والرابع هدية 🎁',
-            need3: 'ضيف ٣ برطمانات كمان والرابع هدية 🎁',
-            needMore1: 'ضيف برطمان كمان وتاخد هدية تانية 🎁',
-            needMore2: 'ضيف برطمانين كمان وتاخد هدية تانية 🎁',
-            needMore3: 'ضيف ٣ برطمانات كمان وتاخد هدية تانية 🎁',
-            unlocked: '🎉 مبروك! البرطمان الرابع علينا',
-            freeTag: 'هدية',
-            summaryLine: 'عرض ٣ + ١',
-            codeNotWithOffer: 'الكود ده مش بيتجمع مع عرض ٣ + ١',
-            giftTitle: 'اختار هديتك:',
-            giftTitleMore: 'ضيف من برطماناتنا التانية:',
-            add: '+ أضف',
-            choose: 'اختار',
-            badge: '٣ + ١ هدية',
-            ribbon: 'اشتري ٣ برطمانات والرابع علينا 🎁',
-            note: 'اختار أي ٣ برطمانات والرابع علينا 🎁',
-        },
         nav: {
             home: 'الرئيسية',
             shop: 'تسوق',

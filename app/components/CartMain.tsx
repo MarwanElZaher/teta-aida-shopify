@@ -4,15 +4,6 @@ import type { CartApiQueryFragment } from 'storefrontapi.generated';
 import { useAside } from '~/components/Aside';
 import { CartLineItem } from '~/components/CartLineItem';
 import { CartSummary } from './CartSummary';
-import { CartOfferProgress } from './CartOfferProgress';
-import { CartGiftPicker } from './CartGiftPicker';
-import {
-  OFFER,
-  getOfferProgress,
-  isOfferActive,
-  summarizeCartOffer,
-  type OfferLineInput,
-} from '~/lib/offers';
 import { useTranslation } from '~/lib/translations';
 
 export type CartLayout = 'page' | 'aside';
@@ -36,16 +27,7 @@ export function CartMain({ layout, cart: originalCart }: CartMainProps) {
     cart &&
     Boolean(cart?.discountCodes?.filter((code) => code.applicable)?.length);
   const cartHasItems = cart?.totalQuantity ? cart.totalQuantity > 0 : false;
-  const lines = cart?.lines?.nodes ?? [];
-  const offerSummary = isOfferActive(OFFER)
-    ? summarizeCartOffer(OFFER, lines as unknown as OfferLineInput[])
-    : null;
-  const offerProgress = offerSummary
-    ? getOfferProgress(OFFER, offerSummary.eligibleQty, offerSummary.offerSavings > 0)
-    : null;
-  const inCartHandles = lines
-    .map((line) => ('product' in line.merchandise ? line.merchandise.product?.handle : undefined))
-    .filter((handle): handle is string => Boolean(handle));
+
 
   return (
     <div className="flex flex-col h-full">
@@ -53,21 +35,9 @@ export function CartMain({ layout, cart: originalCart }: CartMainProps) {
       {/* Cart items with scrolling */}
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
         <div aria-labelledby="cart-lines">
-          {offerProgress && (
-            <CartOfferProgress progress={offerProgress}>
-              {offerProgress.showGiftPicker && (
-                <CartGiftPicker inCartHandles={inCartHandles} needed={offerProgress.needed} />
-              )}
-            </CartOfferProgress>
-          )}
           <ul className="space-y-4 pb-4">
-            {lines.map((line) => (
-              <CartLineItem
-                key={line.id}
-                line={line}
-                layout={layout}
-                freeUnits={offerSummary?.freeUnitsByLineId[line.id] ?? 0}
-              />
+            {(cart?.lines?.nodes ?? []).map((line) => (
+              <CartLineItem key={line.id} line={line} layout={layout} />
             ))}
           </ul>
         </div>
