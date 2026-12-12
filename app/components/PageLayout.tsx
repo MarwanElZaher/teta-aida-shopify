@@ -15,6 +15,7 @@ import {
 } from '~/components/SearchFormPredictive';
 import { SearchResultsPredictive } from '~/components/SearchResultsPredictive';
 import { useTranslation } from '~/lib/translations';
+import { getSeason } from '~/lib/season';
 
 interface PageLayoutProps {
   cart: Promise<CartApiQueryFragment | null>;
@@ -46,7 +47,7 @@ export function PageLayout({
           publicStoreDomain={publicStoreDomain}
         />
       )}
-      <main className="pt-24 md:pt-32 min-h-screen">{children}</main>
+      <main className={`${getSeason() ? "pt-36 md:pt-44" : "pt-24 md:pt-32"} min-h-screen`}>{children}</main>
       <Footer
         footer={footer}
         header={header}

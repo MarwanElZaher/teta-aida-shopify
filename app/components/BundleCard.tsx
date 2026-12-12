@@ -7,9 +7,11 @@ import { formatCurrency } from '~/lib/utils';
 
 interface BundleCardProps {
     product: Product;
+    /** Seasonal slot copy (Guide 01) that replaces the catalog title/tagline. */
+    override?: { title: string; tagline: string; badge: string };
 }
 
-export function BundleCard({ product }: BundleCardProps) {
+export function BundleCard({ product, override }: BundleCardProps) {
     const { title, handle, featuredImage } = product;
     const price = product.priceRange?.minVariantPrice;
     const compareAtPrice = product.compareAtPriceRange?.minVariantPrice;
@@ -64,16 +66,16 @@ export function BundleCard({ product }: BundleCardProps) {
 
                 {/* Micro-trust Badge or Bundle Badge */}
                 <div className="absolute top-3 left-3 bg-primary text-white text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-full">
-                    {microTrust || t('product.bundle')}
+                    {override?.badge || microTrust || t('product.bundle')}
                 </div>
             </div>
 
             <div className="text-center space-y-2 flex-1 flex flex-col">
                 <h3 className="font-serif text-lg text-primary uppercase tracking-wide leading-tight group-hover:text-secondary transition-colors line-clamp-2">
-                    {displayTitle}
+                    {override?.title || displayTitle}
                 </h3>
-                {tagline && (
-                    <p className="text-sm text-dark/70 font-sans line-clamp-2 px-2">{tagline}</p>
+                {(override?.tagline || tagline) && (
+                    <p className="text-sm text-dark/70 font-sans line-clamp-2 px-2">{override?.tagline || tagline}</p>
                 )}
                 <div className="flex-1" />
                 <div className="flex justify-center items-center gap-2 text-sm font-sans font-medium pt-2">

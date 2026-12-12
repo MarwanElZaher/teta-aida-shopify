@@ -6,6 +6,8 @@ import { useTranslation, TRANSLATIONS } from '~/lib/translations';
 import { BundleCard } from '~/components/BundleCard';
 import { ProductItem } from '~/components/ProductItem';
 import { useScrollAnimation } from '~/hooks/useScrollAnimation';
+import { getSeason } from '~/lib/season';
+import { pick } from '~/lib/stocking';
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
     const locale = data?.locale || { language: 'EN' };
@@ -20,7 +22,13 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
 
 export async function loader({ context }: Route.LoaderArgs) {
     const { storefront } = context;
-    const { featured, bestSellers, fallbackProducts } = await storefront.query(HOMEPAGE_QUERY);
+    const season = getSeason();
+    const [{ featured, bestSellers, fallbackProducts }, seasonal] = await Promise.all([
+        storefront.query(HOMEPAGE_QUERY),
+        season
+            ? storefront.query(SEASONAL_SLOT_QUERY, { variables: { handle: season.homeSlotHandle } })
+            : Promise.resolve(null),
+    ]);
 
     let featuredBundles = featured?.products.nodes || [];
     let bestSellingProducts = bestSellers?.products.nodes || [];
@@ -40,6 +48,16 @@ export async function loader({ context }: Route.LoaderArgs) {
             .slice(0, 4);
     }
 
+    // Seasonal slot 1 (Guide 01): the seasonal offer goes first and the row
+    // stays at five. If the product is unavailable the row is unchanged.
+    const seasonalProduct = seasonal?.product;
+    if (seasonalProduct) {
+        featuredBundles = [
+            seasonalProduct,
+            ...featuredBundles.filter((p: any) => p.id !== seasonalProduct.id),
+        ].slice(0, 5);
+    }
+
     // Prioritize Vintage-Style Turnips if present
     const turnipsIndex = bestSellingProducts.findIndex((p: any) => p.handle === 'vintage-style-turnips');
     if (turnipsIndex > -1) {
@@ -49,6 +67,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
     return {
         featuredBundles,
+        seasonalHandle: seasonalProduct ? season?.homeSlotHandle : null,
         bestSellers: bestSellingProducts,
         locale: context.storefront.i18n,
     };
@@ -56,6 +75,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export default function Homepage() {
     const data = useLoaderData<typeof loader>();
+    const season = getSeason();
     const { t, locale } = useTranslation();
 
     const section1 = useScrollAnimation();
@@ -92,9 +112,15 @@ export default function Homepage() {
                             </p>
                         </div>
                         <div className="flex flex-col w-full sm:w-auto gap-4 sm:flex-row animate-fade-in-up delay-300">
-                            <Link to={`${locale.pathPrefix}/collections/bundles`} className="btn-primary sm:w-auto sm:px-10 hover-lift">
-                                {t('home.hero.shopBundles')}
-                            </Link>
+                            {season ? (
+                                <Link to={`${locale.pathPrefix}${season.path}`} className="btn-primary sm:w-auto sm:px-10 hover-lift" data-analytics="hero_cta_click">
+                                    {pick(season.heroCta, locale.language)}
+                                </Link>
+                            ) : (
+                                <Link to={`${locale.pathPrefix}/collections/bundles`} className="btn-primary sm:w-auto sm:px-10 hover-lift" data-analytics="hero_cta_click">
+                                    {t('home.hero.shopBundles')}
+                                </Link>
+                            )}
                             <Link to={`${locale.pathPrefix}/collections/all`} className="btn-secondary sm:w-auto sm:px-10 hover-lift">
                                 {t('home.hero.shopAll')}
                             </Link>
@@ -118,13 +144,30 @@ export default function Homepage() {
                         {data.featuredBundles.length > 0 ? (
                             data.featuredBundles.map((product: any) => (
                                 <div key={product.id} className="min-w-[280px] snap-center md:min-w-0">
-                                    <BundleCard product={product} />
+                                    <BundleCard
+                                        product={product}
+                                        override={season && product.handle === data.seasonalHandle ? {
+                                            title: pick(season.homeSlot.title, locale.language),
+                                            tagline: pick(season.homeSlot.description, locale.language),
+                                            badge: pick(season.homeSlot.label, locale.language),
+                                        } : undefined}
+                                    />
                                 </div>
                             ))
                         ) : (
                             <p className="col-span-full text-center text-gray-500">Bundles coming soon...</p>
                         )}
                     </div>
+                    {season && data.seasonalHandle && (
+                        <div className="mt-6 text-center">
+                            <Link
+                                to={`${locale.pathPrefix}${season.path}`}
+                                className="inline-block border-b-2 border-primary text-primary font-bold uppercase tracking-widest hover:text-secondary hover:border-secondary transition-colors pb-1"
+                            >
+                                {pick(season.sectionCta, locale.language)}
+                            </Link>
+                        </div>
+                    )}
                 </div>
             </section>
 
@@ -302,6 +345,15 @@ const HOMEPAGE_QUERY = `#graphql
       nodes {
         ...ProductCard
       }
+    }
+  }
+  ${PRODUCT_CARD_FRAGMENT}
+` as const;
+
+const SEASONAL_SLOT_QUERY = `#graphql
+  query HomepageSeasonalSlot($handle: String!) {
+    product(handle: $handle) {
+      ...ProductCard
     }
   }
   ${PRODUCT_CARD_FRAGMENT}

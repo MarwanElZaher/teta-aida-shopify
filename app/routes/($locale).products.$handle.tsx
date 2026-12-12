@@ -1,6 +1,6 @@
 import { Suspense, useState, useEffect } from 'react';
 import type { LoaderFunctionArgs } from 'react-router';
-import { useLoaderData, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, type MetaFunction } from 'react-router';
 import {
   getSelectedProductOptions,
   Analytics,
@@ -21,6 +21,8 @@ import { useAside } from '~/components/Aside';
 import { ImageGallery } from '~/components/ImageGallery';
 import { useTranslation } from '~/lib/translations';
 import { getLocalizedTitle, getLocalizedDescription } from '~/lib/localized-content';
+import { getStockingOffer, pick, STOCKING_UI } from '~/lib/stocking';
+import { RAMADAN_STOCKING_PATH } from '~/lib/season';
 
 /* -------------------------------------------------------------------------- */
 /*                                COMPONENT                                   */
@@ -37,6 +39,14 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const metafields = product.metafields || [];
   const arabicTitle = metafields.find((m: any) => m?.key === 'arabic_title')?.value;
   const arabicDescription = metafields.find((m: any) => m?.key === 'arabic_description')?.value;
+
+  const stocking = getStockingOffer(product.handle);
+  if (stocking) {
+    return [
+      { title: pick(stocking.seo.title, locale.language) },
+      { name: 'description', content: pick(stocking.seo.description, locale.language) },
+    ];
+  }
 
   const title = isArabic && arabicTitle ? arabicTitle : product.title;
   const description = isArabic && arabicDescription ? arabicDescription : product.description;
@@ -70,7 +80,9 @@ export async function loader({ context, params, request }: LoaderFunctionArgs) {
   }
 
   // 2. Extracts the recommended product handle from metafields
-  const recommendedHandle = product.metafields?.find((m: any) => m?.key === 'recommended_product')?.value;
+  const recommendedHandle =
+    getStockingOffer(product.handle)?.pairing.handle ??
+    product.metafields?.find((m: any) => m?.key === 'recommended_product')?.value;
   let recommendedProductData = null;
 
   // 3. Fetch recommended product if handle exists
@@ -133,9 +145,15 @@ export default function Product() {
 
   const { title, descriptionHtml } = product;
   const { t } = useTranslation();
+  // Ramadan stocking offers (V4.2 Guide 04) use the copy in lib/stocking.
+  const stocking = getStockingOffer(product.handle);
+  const lang = locale.language;
+  const { pathPrefix } = useTranslation().locale;
 
   // Get localized title and description
-  const displayTitle = getLocalizedTitle(title, product.metafields as any, locale.language);
+  const displayTitle = stocking
+    ? pick(stocking.title, lang)
+    : getLocalizedTitle(title, product.metafields as any, locale.language);
   let displayDescription = getLocalizedDescription(descriptionHtml, product.metafields as any, locale.language);
 
   // Create a robust description that handles plain text newlines if HTML isn't present
@@ -154,9 +172,9 @@ export default function Product() {
     try { return val ? JSON.parse(val) : null; } catch (e) { return null; }
   };
 
-  const tagline = getMetafield('tagline');
+  const tagline = stocking ? pick(stocking.tagline, lang) : getMetafield('tagline');
   const microTrust = getMetafield('micro_trust');
-  const keyBenefits = getJsonMetafield('key_benefits') as string[] | null;
+  const keyBenefits = stocking ? null : (getJsonMetafield('key_benefits') as string[] | null);
 
   const flavorProfileRaw = getMetafield('flavor_profile');
   const flavorProfile = (() => {
@@ -169,11 +187,15 @@ export default function Product() {
     }
   })() as Record<string, string> | null;
 
-  const usageIdeas = getJsonMetafield('usage_ideas') as string[] | null;
+  const usageIdeas = stocking ? null : (getJsonMetafield('usage_ideas') as string[] | null);
   const reviews = getJsonMetafield('reviews') as string[] | null;
   const heatLevels = getJsonMetafield('heat_levels') as string[] | null;
-  const bundleContents = getJsonMetafield('bundle_contents') as (string | { name: string; weight?: string; description?: string })[] | null;
-  const usageMoments = getJsonMetafield('usage_moments') as (string | { name: string; weight?: string; description?: string })[] | null;
+  const bundleContents = (stocking
+    ? stocking.inside.map((item) => ({ name: `${item.qty} × ${pick(item.name, lang)}`, description: pick(item.note, lang) }))
+    : getJsonMetafield('bundle_contents')) as (string | { name: string; weight?: string; description?: string })[] | null;
+  const usageMoments = (stocking
+    ? stocking.usage.map((u) => pick(u, lang))
+    : getJsonMetafield('usage_moments')) as (string | { name: string; weight?: string; description?: string })[] | null;
 
   const whyBundleRaw = getMetafield('why_bundle');
   const whyBundle = (() => {
@@ -188,7 +210,9 @@ export default function Product() {
   })();
 
   const whyThisBoxWorks = getJsonMetafield('why_this_box_works') as string[] | null;
-  const displayWhyWorks = (whyThisBoxWorks || (Array.isArray(whyBundle) ? whyBundle : null)) as string[] | null;
+  const displayWhyWorks = stocking
+    ? null
+    : ((whyThisBoxWorks || (Array.isArray(whyBundle) ? whyBundle : null)) as string[] | null);
 
   const rawBundleItems = getJsonMetafield('bundle_items') as BundleItem[] | null;
   const bundleItems = rawBundleItems?.map(item => ({
@@ -230,6 +254,17 @@ export default function Product() {
   return (
     <div className="product-page pb-24">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        {stocking && (
+          <nav aria-label="Breadcrumb" className="mb-6 text-sm text-dark/60">
+            <ol className="flex flex-wrap items-center gap-2">
+              <li><Link to={`${pathPrefix}/`} className="hover:text-primary">{pick(STOCKING_UI.detail.breadcrumbHome, lang)}</Link></li>
+              <li aria-hidden="true">{lang === 'AR' ? '‹' : '›'}</li>
+              <li><Link to={`${pathPrefix}${RAMADAN_STOCKING_PATH}`} className="hover:text-primary">{pick(STOCKING_UI.collection.h1, lang)}</Link></li>
+              <li aria-hidden="true">{lang === 'AR' ? '‹' : '›'}</li>
+              <li aria-current="page" className="text-dark/80">{displayTitle}</li>
+            </ol>
+          </nav>
+        )}
         <div className="lg:grid lg:grid-cols-2 lg:gap-x-12">
           {/* Product Image Gallery */}
           <div className="product-image-container relative">
@@ -308,10 +343,27 @@ export default function Product() {
               )}
             </div>
 
+            {stocking && (
+              <div className="mt-8 rounded-xl bg-cream/60 p-5">
+                <h3 className="font-serif text-lg font-bold text-primary">{pick(STOCKING_UI.detail.whyTitle, lang)}</h3>
+                <ul className="mt-3 space-y-2">
+                  {stocking.why.map((point, i) => (
+                    <li key={i} className="flex items-start gap-3 text-gray-700">
+                      <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-secondary" />
+                      {pick(point, lang)}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 border-t border-primary/10 pt-3 text-xs font-bold uppercase tracking-widest text-dark/60">
+                  {pick(STOCKING_UI.detail.trustRow, lang)}
+                </p>
+              </div>
+            )}
+
             {/* Bundle Contents (if bundle) */}
             {isBundle && bundleContents && (
               <div className="mt-10 border-t border-gray-200 pt-10">
-                <h3 className="font-serif text-lg font-bold text-primary uppercase tracking-wide">{t('product.whatsInside')}</h3>
+                <h3 className="font-serif text-lg font-bold text-primary uppercase tracking-wide">{stocking ? pick(STOCKING_UI.detail.inside, lang) : t('product.whatsInside')}</h3>
                 <ul className="mt-4 space-y-2">
                   {bundleContents.map((item, i) => {
                     // Handle both string format and object format
@@ -402,10 +454,24 @@ export default function Product() {
               </div>
             )}
 
+            {stocking && (
+              <div className="mt-10 border-t border-gray-200 pt-10">
+                <h3 className="font-serif text-lg font-bold text-primary uppercase tracking-wide">{pick(STOCKING_UI.detail.love, lang)}</h3>
+                <ul className="mt-6 space-y-3">
+                  {stocking.love.map((point, i) => (
+                    <li key={i} className="flex items-start gap-3 text-gray-600">
+                      <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-secondary" />
+                      {pick(point, lang)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {/* Usage Moments */}
             {usageMoments && (
               <div className="mt-10 border-t border-gray-200 pt-10">
-                <h3 className="font-serif text-lg font-bold text-primary uppercase tracking-wide">{t('product.usageMoments')}</h3>
+                <h3 className="font-serif text-lg font-bold text-primary uppercase tracking-wide">{stocking ? pick(STOCKING_UI.detail.usage, lang) : t('product.usageMoments')}</h3>
                 <ul className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {usageMoments.map((moment, i) => (
                     <li key={i} className="flex items-center gap-2 text-sm font-medium text-gray-700 bg-gray-50 px-4 py-2 rounded-lg">
@@ -417,7 +483,7 @@ export default function Product() {
             )}
 
             {/* Flavor Profile */}
-            {flavorProfile && (
+            {!stocking && flavorProfile && (
               <div className="mt-10 border-t border-gray-200 pt-10">
                 <h3 className="font-serif text-lg font-bold text-primary uppercase tracking-wide">{t('product.flavorProfile')}</h3>
                 <div className="mt-4 grid grid-cols-2 gap-4 rounded-xl bg-gray-50 p-4">
@@ -432,7 +498,7 @@ export default function Product() {
             )}
 
             {/* Description */}
-            {displayDescription && (
+            {!stocking && displayDescription && (
               <div className="mt-10 border-t border-gray-200 pt-10">
                 <h3 className="font-serif text-lg font-bold text-primary uppercase tracking-wide">{t('product.description')}</h3>
                 <div
@@ -458,8 +524,63 @@ export default function Product() {
           </div>
         </div>
 
+        {/* Stocking pairing (Guide 04): one cheese, real price, link only */}
+        {stocking && recommendedProduct && (
+          <div className="mt-16 border-t border-gray-200 pt-16">
+            <h2 className="text-center font-serif text-2xl text-primary mb-8">{pick(STOCKING_UI.detail.pairing, lang)}</h2>
+            <Link
+              to={`${pathPrefix}/products/${recommendedProduct.handle}`}
+              className="mx-auto flex max-w-md items-center gap-4 rounded-xl border border-gray-100 bg-gray-50 p-4 shadow-sm hover:border-primary/30"
+            >
+              {recommendedProduct.featuredImage && (
+                <img
+                  src={`${recommendedProduct.featuredImage.url}&width=200`}
+                  alt={pick(stocking.pairing.name, lang)}
+                  width={96}
+                  height={96}
+                  loading="lazy"
+                  className="h-24 w-24 flex-shrink-0 rounded-lg object-cover"
+                />
+              )}
+              <div className="min-w-0">
+                <h3 className="font-bold text-gray-900">{pick(stocking.pairing.name, lang)}</h3>
+                <p className="mt-1 text-sm text-gray-600">{pick(stocking.pairing.note, lang)}</p>
+                <p className="mt-2 font-bold text-primary"><Money data={recommendedProduct.priceRange.minVariantPrice} /></p>
+              </div>
+            </Link>
+          </div>
+        )}
+
+        {stocking && (
+          <div className="mt-16 flex flex-col items-center gap-4 border-t border-gray-200 pt-12">
+            {isBundleWithConfig ? (
+              <BundleAddToCartButton
+                {...addToCartButtonProps}
+                customProperties={bundleConfig}
+                bundleItems={bundleItems || []}
+              >
+                {!allBundleItemsSelected
+                  ? t('product.selectHeatLevel')
+                  : selectedVariant?.availableForSale
+                    ? pick(STOCKING_UI.detail.addBundle, lang)
+                    : t('product.soldOut')}
+              </BundleAddToCartButton>
+            ) : (
+              <AddToCartButton {...addToCartButtonProps}>
+                {selectedVariant?.availableForSale ? pick(STOCKING_UI.detail.addBundle, lang) : t('product.soldOut')}
+              </AddToCartButton>
+            )}
+            <Link
+              to={`${pathPrefix}${RAMADAN_STOCKING_PATH}`}
+              className="text-sm font-bold uppercase tracking-widest text-primary underline-offset-4 hover:underline"
+            >
+              {pick(STOCKING_UI.detail.exploreAll, lang)}
+            </Link>
+          </div>
+        )}
+
         {/* Cross-Sell / Recommended Pairing */}
-        {recommendedProduct && (
+        {!stocking && recommendedProduct && (
           <div className="mt-16 border-t border-gray-200 pt-16">
             <h2 className="text-center text-2xl font-bold text-gray-900 mb-8">{t('product.completeExperience')}</h2>
             <div className="mx-auto max-w-sm rounded-xl bg-gray-50 p-6 shadow-sm border border-gray-100">

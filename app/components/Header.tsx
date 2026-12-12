@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Await, NavLink, useAsyncValue, useLocation } from 'react-router';
+import { Await, Link, NavLink, useAsyncValue, useLocation } from 'react-router';
 import {
   type CartViewPayload,
   useAnalytics,
@@ -11,6 +11,8 @@ import { useTranslation } from '~/lib/translations';
 import { LanguageSelector } from '~/components/LanguageSelector';
 import { SHOW_CHEESE } from '~/lib/featureFlags';
 import { ensureCheeseItem, isCheeseMenuItem } from '~/lib/menu';
+import { getSeason, withSeasonalMenuItem } from '~/lib/season';
+import { pick } from '~/lib/stocking';
 
 interface HeaderProps {
   header: HeaderQuery;
@@ -40,11 +42,12 @@ export function Header({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
   const { locale } = useTranslation();
-  const headerClass = `fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${isScrolled ? 'bg-[#F9F7F2]/95 backdrop-blur-sm shadow-sm py-3' : 'bg-transparent py-5'
+  const headerClass = `fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${isScrolled ? 'bg-[#F9F7F2]/95 backdrop-blur-sm shadow-sm py-3' : `bg-transparent ${getSeason() ? 'pb-5' : 'py-5'}`
     }`;
 
   return (
     <header className={headerClass}>
+      <AnnouncementBar hidden={isScrolled} />
       <div className="w-full px-4 md:px-6 lg:px-8">
         <div className="flex items-center justify-between relative max-w-screen-2xl mx-auto">
           {/* Left: Mobile Menu Toggle / Desktop Menu */}
@@ -104,13 +107,15 @@ export function HeaderMenu({
       {/* Decorative Top Element */}
       <div className="w-16 h-px bg-primary/20 mb-4"></div>
 
-      {(SHOW_CHEESE
+      {withSeasonalMenuItem<NonNullable<HeaderQuery['menu']>['items'][number]>(SHOW_CHEESE
         ? ensureCheeseItem(
             // The fallback menu is a looser literal of the same shape.
             (menu || FALLBACK_HEADER_MENU).items as NonNullable<HeaderQuery['menu']>['items'],
             locale.language === 'AR' ? 'تشكيلة الأجبان' : 'Cheese Collection',
           )
-        : (menu || FALLBACK_HEADER_MENU).items
+        : ((menu || FALLBACK_HEADER_MENU).items as NonNullable<HeaderQuery['menu']>['items']),
+        getSeason(),
+        locale.language,
       )
         .filter((item) => SHOW_CHEESE || !isCheeseMenuItem(item))
         .map((item) => {
@@ -380,3 +385,30 @@ const FALLBACK_HEADER_MENU = {
     },
   ],
 };
+
+/**
+ * Seasonal announcement (Guides 01/02): one slim link to the seasonal
+ * collection in the visitor's language. No marquee, countdown or modal.
+ * Hidden when no season is active, and folds away once the page scrolls
+ * so only the compact header stays sticky.
+ */
+function AnnouncementBar({ hidden }: { hidden: boolean }) {
+  const { locale } = useTranslation();
+  const season = getSeason();
+  if (!season) return null;
+  return (
+    <div
+      className={`overflow-hidden bg-primary text-[#F9F7F2] transition-[max-height] duration-300 ${hidden ? 'max-h-0' : 'max-h-24 mb-4'}`}
+      aria-hidden={hidden}
+    >
+      <Link
+        to={`${locale.pathPrefix}${season.path}`}
+        tabIndex={hidden ? -1 : 0}
+        className="block px-4 py-2 text-center text-sm font-medium tracking-wide hover:underline focus-visible:underline"
+        data-analytics="announcement_click"
+      >
+        {pick(season.announcement, locale.language)} <span aria-hidden="true">{locale.language === 'AR' ? '‹' : '›'}</span>
+      </Link>
+    </div>
+  );
+}

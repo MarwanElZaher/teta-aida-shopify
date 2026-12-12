@@ -85,3 +85,15 @@ describe('Ramadan stocking offers (Guides 03/04/19)', () => {
     expect(pick(text, 'EN')).toBe('Shop Now');
   });
 });
+
+describe('Ramadan collection query', () => {
+  it('fetches exactly the seven stocking handles', async () => {
+    const {readFileSync} = await import('node:fs');
+    const src = readFileSync(
+      new URL('../routes/($locale).collections.ramadan-collections.tsx', import.meta.url),
+      'utf8',
+    );
+    const handles = [...src.matchAll(/product\(handle: "([^"]+)"\)/g)].map((m) => m[1]);
+    expect(handles).toEqual(STOCKING_OFFERS.map((o) => o.handle));
+  });
+});
