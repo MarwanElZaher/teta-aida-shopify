@@ -10,7 +10,7 @@ import { useTranslation } from '~/lib/translations';
 import { SHOW_CHEESE } from '~/lib/featureFlags';
 
 export const meta: Route.MetaFunction = () => {
-  return [{ title: `Hydrogen | Products` }];
+  return [{ title: `All Products | Teta Aida` }];
 };
 
 export async function loader(args: Route.LoaderArgs) {

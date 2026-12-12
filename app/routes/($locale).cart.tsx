@@ -10,7 +10,7 @@ import { CartMain } from '~/components/CartMain';
 import { updateCartDiscountCodes } from '~/lib/cartDiscounts';
 
 export const meta: Route.MetaFunction = () => {
-  return [{ title: `Hydrogen | Cart` }];
+  return [{ title: `Cart | Teta Aida` }];
 };
 
 export const headers: HeadersFunction = ({ actionHeaders }) => actionHeaders;
